@@ -344,7 +344,10 @@
   // Where shapes sit: beside the text on a wide screen, above it on a phone
   const region = (m) => {
     const { W, H } = F;
-    return m ? { x: W * 0.1, y: H * 0.11, w: W * 0.8, h: H * 0.42 } : { x: W * 0.53, y: H * 0.17, w: W * 0.39, h: H * 0.66 };
+    if (!m) return { x: W * 0.53, y: H * 0.17, w: W * 0.39, h: H * 0.66 };
+    // On a phone the shape gets the space between the top bar and the tallest step's text
+    const y = 76, h = Math.max(110, (F.textTop || H * 0.53) - y - 28);
+    return { x: W * 0.1, y, w: W * 0.8, h };
   };
 
   const build = {
@@ -486,6 +489,10 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, rb); gl.bufferData(gl.ARRAY_BUFFER, r, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(U.aRnd); gl.vertexAttribPointer(U.aRnd, 4, gl.FLOAT, false, 0, 0);
     }
+    // Step text sits at the bottom of a phone screen; find where the tallest one starts
+    let tall = 0;
+    document.querySelectorAll('.step__in').forEach((el) => { tall = Math.max(tall, el.offsetHeight); });
+    F.textTop = m && tall ? F.H - F.H * 0.16 - tall : 0;
     F.shapes = {};
     ['name', 'dust', 'hi', 'wave', ...ORDER].forEach((s) => { F.shapes[s] = makeShape(s, m); });
     F.pair = null;
