@@ -163,13 +163,14 @@
   const steps = story ? $$('[data-step]', story) : [];
   const stepCount = $('[data-step-count]');
   const stepBar = $('[data-step-bar]');
-  const st = { top: 0, gap: 0, at: -1 };
+  const st = { top: 0, gap: 0, at: -1, end: 1e9 };
   const layoutStory = () => {
     if (!story) return;
     st.gap = innerHeight * 1.1;
     story.classList.add('is-live');
     story.style.height = (innerHeight + st.gap * (steps.length - 1) + innerHeight * 0.45) + 'px';
     st.top = story.getBoundingClientRect().top + scrollY;
+    st.end = st.top + story.offsetHeight - innerHeight;
   };
   const moveStory = () => {
     if (!story) return;
@@ -260,7 +261,7 @@
 
   const VERT = `
     attribute vec3 aFrom; attribute vec3 aTo; attribute vec4 aRnd;
-    uniform float uP, uT, uDpr, uDim, uSpin, uWob;
+    uniform float uP, uT, uDpr, uDim, uSpin, uWob, uLiftA, uLiftB;
     uniform vec2 uRes, uMouse, uTilt; uniform vec3 uPivot;
     varying float vA; varying float vK;
     vec3 rotY(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x + s * p.z, p.y, c * p.z - s * p.x); }
@@ -269,6 +270,7 @@
       float e = clamp(uP * 1.7 - aRnd.x * 0.7, 0.0, 1.0);
       e = e * e * (3.0 - 2.0 * e);
       vec3 p = mix(aFrom, aTo, e);
+      p.y -= mix(uLiftA, uLiftB, e);
       float sw = sin(3.14159 * e);
       vec3 dir = vec3(sin(aRnd.y * 6.283), cos(aRnd.y * 4.1 + aRnd.x * 9.0), sin(aRnd.x * 12.9 + aRnd.y * 3.0));
       p += dir * sw * uRes.y * 0.11;
@@ -511,7 +513,7 @@
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl = null; root.classList.add('no-gl'); return; }
     gl.useProgram(prog);
-    ['uP', 'uT', 'uDpr', 'uDim', 'uSpin', 'uWob', 'uRes', 'uMouse', 'uTilt', 'uPivot', 'uInk', 'uAcc'].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
+    ['uP', 'uT', 'uDpr', 'uDim', 'uSpin', 'uWob', 'uLiftA', 'uLiftB', 'uRes', 'uMouse', 'uTilt', 'uPivot', 'uInk', 'uAcc'].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
     ['aFrom', 'aTo', 'aRnd'].forEach((n) => { U[n] = gl.getAttribLocation(prog, n); });
     bufA = gl.createBuffer(); bufB = gl.createBuffer();
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
@@ -543,6 +545,10 @@
     mouse.px += (mouse.tpx - mouse.px) * 0.18; mouse.py += (mouse.tpy - mouse.py) * 0.18;
     gl.clearColor(F.paper[0], F.paper[1], F.paper[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    // When the story lets go, its last shape leaves with the text instead of staying behind it
+    const lift = Math.max(0, sy - st.end), last = shapes[ORDER[ORDER.length - 1]];
+    gl.uniform1f(U.uLiftA, A === last ? lift : 0);
+    gl.uniform1f(U.uLiftB, B === last ? lift : 0);
     gl.uniform1f(U.uP, s);
     gl.uniform1f(U.uT, reduce ? 0 : now / 1000);
     gl.uniform1f(U.uDim, dimA + (dimB - dimA) * e);
