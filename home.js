@@ -370,6 +370,14 @@
         put.text(p, 'Designer', W / 2, H * 0.5, W * 0.86, H * 0.16, N * 0.58);
       } else put.text(p, 'UI/UX Designer', W / 2, H * 0.48, W * 0.86, H * 0.4, N);
     },
+    // The second word the hero settles into, in the same place as the first
+    name2(p, m) {
+      const { W, H, N } = F;
+      if (m) {
+        put.text(p, 'Product', W / 2, H * 0.36, W * 0.8, H * 0.16, N * 0.47);
+        put.text(p, 'Designer', W / 2, H * 0.5, W * 0.86, H * 0.16, N * 0.53);
+      } else put.text(p, 'Product Designer', W / 2, H * 0.48, W * 0.86, H * 0.4, N);
+    },
     dust(p) { put.dust(p, F.N); },
     orb(p, m) {
       const { N } = F, R = region(m), cx = R.x + R.w / 2, cy = R.y + R.h / 2, r = Math.min(R.w, R.h) * 0.44;
@@ -477,7 +485,7 @@
   const ORDER = ['orb', 'clusters', 'flow', 'screen', 'devices'];
   const measureField = () => {
     const H = innerHeight, top = (el) => (el ? el.getBoundingClientRect().top + scrollY : 0);
-    const keys = [{ y: 0, shape: 'name', dim: 1 }];
+    const keys = [{ y: 0, shape: F.word ? 'name2' : 'name', dim: 1 }];
     ORDER.forEach((shape, i) => keys.push({ y: st.top + st.gap * i, shape, dim: 1 }));
     keys.push({ y: top($('.band')) + H * 0.4, shape: 'dust', dim: 0.5 });
     keys.push({ y: top($('[data-about]')), shape: 'hi', dim: 1 });
@@ -505,7 +513,7 @@
     document.querySelectorAll('.step__in').forEach((el) => { tall = Math.max(tall, el.offsetHeight); });
     F.textTop = m && tall ? F.H - F.H * 0.16 - tall : 0;
     F.shapes = {};
-    ['name', 'dust', 'hi', 'wave', ...ORDER].forEach((s) => { F.shapes[s] = makeShape(s, m); });
+    ['name', 'name2', 'dust', 'hi', 'wave', ...ORDER].forEach((s) => { F.shapes[s] = makeShape(s, m); });
     F.pair = null;
     F.paper = cssColor('--color-paper');
     gl.uniform3fv(U.uInk, cssColor('--color-ink'));
@@ -555,6 +563,14 @@
     let A = shapes[a.shape], B = shapes[b.shape], dimA = A.dim || a.dim, dimB = B.dim || b.dim;
     const age = (now - F.born - 1300) / 3400;
     if (anim && goal === 0 && F.pos < 0.02 && age < 1) { A = shapes.dust; B = shapes.name; s = clamp(age); s = 1 - Math.pow(1 - s, 3); dimA = 0; }
+    // At rest in the hero, the points take turns spelling the two roles
+    if (!reduce && goal === 0 && F.pos < 0.02 && age >= 1) {
+      if (F.heroT == null) F.heroT = now;
+      const t = (now - F.heroT) / 1000, HOLD = 3.6, TURN = 2.6;
+      A = shapes[F.word ? 'name2' : 'name']; B = shapes[F.word ? 'name' : 'name2']; dimB = dimA;
+      s = clamp((t - HOLD) / TURN);
+      if (t >= HOLD + TURN) { F.word = F.word ? 0 : 1; keys[0].shape = F.word ? 'name2' : 'name'; F.heroT = now; }
+    } else F.heroT = null;
     usePair(A, B);
     const e = smooth(s), spin = A.spin * (1 - e) + B.spin * e, pv = B.spin ? B.pivot : A.pivot;
     mouse.x += (mouse.tx - mouse.x) * 0.06; mouse.y += (mouse.ty - mouse.y) * 0.06;
