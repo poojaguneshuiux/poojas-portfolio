@@ -116,7 +116,7 @@
   const glide = { on: anim && fine, target: 0, cur: 0, raf: 0 };
   const limit = () => root.scrollHeight - innerHeight;
   const glideStep = () => {
-    glide.cur += (glide.target - glide.cur) * 0.095;
+    glide.cur += (glide.target - glide.cur) * 0.07;
     if (Math.abs(glide.target - glide.cur) < 0.4) { glide.cur = glide.target; glide.raf = 0; } else { glide.raf = requestAnimationFrame(glideStep); }
     scrollTo(0, glide.cur);
   };
@@ -267,14 +267,23 @@
     vec3 rotY(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x + s * p.z, p.y, c * p.z - s * p.x); }
     vec3 rotX(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z); }
     void main() {
-      float e = clamp(uP * 1.7 - aRnd.x * 0.7, 0.0, 1.0);
-      e = e * e * (3.0 - 2.0 * e);
+      // Points set off in a wave across the screen, not all at random
+      float wave = clamp(aFrom.x / uRes.x + 0.5, 0.0, 1.0);
+      float delay = mix(aRnd.x, wave, 0.45);
+      float e = clamp(uP * 1.6 - delay * 0.6, 0.0, 1.0);
+      e = e * e * e * (e * (e * 6.0 - 15.0) + 10.0);
       vec3 p = mix(aFrom, aTo, e);
       p.y -= mix(uLiftA, uLiftB, e);
+      // Each point travels on an arc, so the cloud streams round instead of bursting apart
       float sw = sin(3.14159 * e);
+      vec2 go = aTo.xy - aFrom.xy; float len = length(go);
+      vec2 side = vec2(-go.y, go.x) / max(len, 1.0);
+      p.xy += side * min(len, uRes.y * 0.6) * 0.3 * (0.35 + aRnd.y * 0.65) * sw;
+      p.z += (aRnd.x - 0.5) * 260.0 * sw;
       vec3 dir = vec3(sin(aRnd.y * 6.283), cos(aRnd.y * 4.1 + aRnd.x * 9.0), sin(aRnd.x * 12.9 + aRnd.y * 3.0));
-      p += dir * sw * uRes.y * 0.11;
+      p += dir * sw * uRes.y * 0.02;
       p.xy += vec2(sin(uT * (0.5 + aRnd.z) + aRnd.y * 6.283), cos(uT * (0.45 + aRnd.z * 0.9) + aRnd.y * 6.283)) * uWob;
+      p.xy += vec2(sin(p.y * 0.011 + uT * 0.55), cos(p.x * 0.009 + uT * 0.45)) * uWob * 2.2;
       p = rotY(p - uPivot, uSpin) + uPivot;
       p = rotX(rotY(p, uTilt.x), uTilt.y);
       float persp = 1100.0 / (1100.0 - p.z);
@@ -534,11 +543,18 @@
     const { H, keys, shapes } = F, sy = scrollY;
     let k = 0;
     for (let i = 1; i < keys.length; i++) if (sy >= keys[i].y - H * 0.85) k = i;
-    let a = keys[k], b = keys[k], s = 1;
-    if (k > 0) { a = keys[k - 1]; s = clamp((sy - (keys[k].y - H * 0.85)) / (H * 0.7)); if (reduce) s = s < 0.5 ? 0 : 1; }
+    let goal = 0;
+    if (k > 0) goal = k - 1 + clamp((sy - (keys[k].y - H * 0.85)) / (H * 0.7));
+    // The shapes follow the scroll with a little give, so they keep flowing after the page stops
+    const dt = Math.min(0.1, Math.max(0, (now - (F.last || now)) / 1000)); F.last = now;
+    if (reduce || F.pos == null) F.pos = reduce ? Math.round(goal) : goal;
+    else F.pos += (goal - F.pos) * (1 - Math.exp(-dt * 2.1));
+    if (Math.abs(goal - F.pos) < 0.0005) F.pos = goal;
+    const i = Math.min(Math.floor(F.pos), Math.max(0, keys.length - 2));
+    let a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)], s = clamp(F.pos - i);
     let A = shapes[a.shape], B = shapes[b.shape], dimA = A.dim || a.dim, dimB = B.dim || b.dim;
-    const age = (now - F.born - 1300) / 2600;
-    if (anim && k === 0 && age < 1) { A = shapes.dust; B = shapes.name; s = clamp(age); s = 1 - Math.pow(1 - s, 3); dimA = 0; }
+    const age = (now - F.born - 1300) / 3400;
+    if (anim && goal === 0 && F.pos < 0.02 && age < 1) { A = shapes.dust; B = shapes.name; s = clamp(age); s = 1 - Math.pow(1 - s, 3); dimA = 0; }
     usePair(A, B);
     const e = smooth(s), spin = A.spin * (1 - e) + B.spin * e, pv = B.spin ? B.pivot : A.pivot;
     mouse.x += (mouse.tx - mouse.x) * 0.06; mouse.y += (mouse.ty - mouse.y) * 0.06;
